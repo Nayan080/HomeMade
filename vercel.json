@@ -31,8 +31,9 @@
       "root": "apps/api",
       "framework": "nestjs",
       "entrypoint": "src/main.ts",
+      "installCommand": "pnpm --config.node-linker=hoisted install --frozen-lockfile --filter @nani/api...",
       "devCommand": "pnpm dev",
-      "buildCommand": "pnpm db:generate && pnpm typecheck",
+      "buildCommand": "pnpm --config.node-linker=hoisted exec prisma generate && pnpm --config.node-linker=hoisted typecheck",
       "outputDirectory": "."
     }
   },
