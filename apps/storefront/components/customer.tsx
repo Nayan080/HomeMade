@@ -3,12 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
+import { Check, ShoppingBag } from "lucide-react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, api, inIndia, rupees } from "../lib/api";
 
+import type { CartLine } from "../lib/cart-interaction";
+import { Skeleton } from "./skeleton";
+
 type Address = { id: string; name: string; phone: string; line1: string; line2?: string; city: string; state: string; postalCode: string };
-type CartItem = { id: string; variantId: string; quantity: number; variant: { retail: string; label: string; product: { name: string; slug: string } } };
 type Order = { id: string; number: number; numberPrefix: string; status: string; method: string; total: string; subtotal: string; tax: string; shipping: string; discount: string; createdAt: string; paymentDueAt?: string; payment?: { status: string }; invoice?: { number: number; issuedAt: string; sellerSnapshot: { businessName: string; gstin: string; address: string; invoicePrefix: string } }; shippingAddress: Address; billingAddress: Address; items: { id: string; productName: string; sku: string; label: string; hsn?: string; quantity: number; unitPrice: string; total: string; tax: string }[]; history: { id: string; status: string; createdAt: string }[]; shipment?: { carrier: string; awb?: string; trackingUrl?: string; status: string; events: { id: string; status: string; createdAt: string }[] }; cancellationRequestedAt?: string };
 
 export function ClientScope({ children }: { children: ReactNode }) {
@@ -19,7 +24,7 @@ const formData = (event: FormEvent<HTMLFormElement>) => Object.fromEntries(new F
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
 const status = (value: string) => value.toLowerCase().replaceAll("_", " ");
 function State({ error, pending }: { error?: Error | null; pending?: boolean }) {
-  if (pending) return <p role="status">Loading…</p>;
+  if (pending) return <Skeleton label="Loading"/>;
   if (error instanceof ApiError && error.status === 401) return <p className="card">Please <Link className="text-link" href="/login">sign in</Link> to continue.</p>;
   return error ? <p className="notice" role="alert">{errorText(error)}</p> : null;
 }
@@ -103,7 +108,8 @@ export function Account({ addressesOnly = false }: { addressesOnly?: boolean }) 
 }
 
 export function Cart() {
-  const cart = useQuery({ queryKey: ["cart"], queryFn: () => api<CartItem[]>("cart") });
+  const cart = useQuery({ queryKey: ["cart"], queryFn: () => api<CartLine[]>("cart") });
+  const reduce = useReducedMotion();
   const [message, setMessage] = useState("");
   async function update(variantId: string, quantity: number) {
     try {
@@ -113,10 +119,16 @@ export function Cart() {
       setMessage("Bag updated.");
     } catch (error) { setMessage(errorText(error)); }
   }
-  return <section className="section shell narrow flow"><h1>Your bag</h1><State error={cart.error} pending={cart.isPending}/>
+  return <section className="section shell narrow flow"><h1 className="cart-heading">Your bag</h1><State error={cart.error} pending={cart.isPending}/>
     {cart.data?.length === 0 && <p className="card">Your bag is empty. <Link className="text-link" href="/shop">Browse the shop</Link></p>}
-    <div className="row-list">{cart.data?.map(row => <div className="card row-card" key={row.id}><p><Link className="text-link" href={"/products/" + row.variant.product.slug}>{row.variant.product.name}</Link><br/>{row.variant.label} · {rupees(row.variant.retail)} each</p><form className="inline-form" onSubmit={event => { event.preventDefault(); void update(row.variantId, Number(formData(event).quantity)); }}>
-      <label>Qty <input key={row.quantity} name="quantity" type="number" min="1" max="100000" defaultValue={row.quantity} required/></label><button className="button outline">Update</button><button className="button outline" type="button" onClick={() => void update(row.variantId, 0)}>Remove</button></form></div>)}</div>
+    <div className="row-list"><AnimatePresence initial={false}>{cart.data?.map(row => <m.article className="card row-card cart-line" key={row.id}
+      initial={reduce ? false : { opacity: .4, y: 7 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, x: -10 }}>
+      <p><Link className="text-link" href={"/products/" + row.variant.product.slug}>{row.variant.product.name}</Link><br/>{row.variant.label} · {rupees(row.variant.retail)} each
+        <strong className="value-swap" key={row.quantity}>{rupees(Math.round(Number(row.variant.retail) * 100) * row.quantity / 100)} for {row.quantity}</strong></p>
+      <form className="inline-form" onSubmit={event => { event.preventDefault(); void update(row.variantId, Number(formData(event).quantity)); }}>
+        <label>Qty <input key={row.quantity} name="quantity" type="number" min="1" max="100000" defaultValue={row.quantity} required/></label><button className="button outline">Update</button><button className="button outline" type="button" onClick={() => void update(row.variantId, 0)}>Remove</button>
+      </form>
+    </m.article>)}</AnimatePresence></div>
     {Boolean(cart.data?.length) && <Link className="button" href="/checkout">Continue to checkout</Link>}<p role="status">{message}</p>
   </section>;
 }
@@ -147,15 +159,16 @@ export function Checkout({ quoteId }: { quoteId?: string }) {
     } catch (error) { setMessage(errorText(error)); }
     finally { setBusy(false); }
   }
-  return <section className="section shell narrow flow"><h1>{quoteId ? "Wholesale checkout" : "Checkout"}</h1><State error={addresses.error || options.error} pending={addresses.isPending || options.isPending}/>
+  return <section className="section shell narrow flow"><h1 className="checkout-heading">{quoteId ? "Wholesale checkout" : "Checkout"}</h1><State error={addresses.error || options.error} pending={addresses.isPending || options.isPending}/>
     {addresses.data && <>{!addresses.data.length && <p className="card">Add a <Link href="/account/addresses" className="text-link">delivery address</Link> to place an order.</p>}
-      {!!addresses.data.length && <form className="form card" onSubmit={submit} onChange={() => setQuote(undefined)}>
+      {!!addresses.data.length && <form className="form card checkout-form" onSubmit={submit} onChange={() => setQuote(undefined)} aria-busy={busy}>
+        <ol className="checkout-steps" aria-label="Checkout progress"><li aria-current={!quote ? "step" : undefined}>Delivery &amp; payment</li><li aria-current={quote ? "step" : undefined}>Order review</li></ol>
         <label>Delivery address<select name="addressId" required>{addresses.data.map(row => <option value={row.id} key={row.id}>{row.name}, {row.line1}, {row.city} {row.postalCode}</option>)}</select></label>
         <label>Billing address<select name="billingAddressId"><option value="">Same as delivery</option>{addresses.data.map(row => <option value={row.id} key={row.id}>{row.name}, {row.line1}, {row.city} {row.postalCode}</option>)}</select></label>
         {methods.length ? <label>Payment method<select name="method" required>{methods.map(method => <option key={method} value={method}>{methodTitle[method]}</option>)}</select></label> : <p>There are no payment methods currently available.</p>}
         <label>Coupon code<input name="coupon" maxLength={40}/></label>
-        {quote && <dl className="facts"><dt>Subtotal</dt><dd>{rupees(quote.subtotal)}</dd><dt>Discount</dt><dd>{rupees(quote.discount)}</dd><dt>Shipping</dt><dd>{rupees(quote.shipping)}</dd><dt>Tax included</dt><dd>{rupees(quote.tax)}</dd><dt>Total</dt><dd><strong>{rupees(quote.total)}</strong></dd></dl>}
-        <button className="button" disabled={busy || !methods.length}>{quote ? "Place order" : "Review total"}</button>
+        {quote && <dl className="facts checkout-totals"><dt>Subtotal</dt><dd>{rupees(quote.subtotal)}</dd><dt>Discount</dt><dd>{rupees(quote.discount)}</dd><dt>Shipping</dt><dd>{rupees(quote.shipping)}</dd><dt>Tax included</dt><dd>{rupees(quote.tax)}</dd><dt>Total</dt><dd><strong>{rupees(quote.total)}</strong></dd></dl>}
+        <button className="button" disabled={busy || !methods.length}>{busy ? "Working…" : quote ? "Place order" : "Review total"}</button>
       </form>}<Link className="text-link" href="/account/addresses">Manage addresses</Link></>}<p role="status">{message}</p>
   </section>;
 }
@@ -192,7 +205,7 @@ export function OrderDetail({ id, placed, tracking, invoice }: { id: string; pla
       handler: data => void action(() => api("orders/" + id + "/payments/verify", "POST", data), "Payment status refreshed.") }).open();
   }
   return <section className="section shell narrow flow"><h1>{tracking ? "Track your order" : invoice ? "Invoice" : row ? "Order " + row.numberPrefix + row.number : "Order details"}</h1><State error={order.error} pending={order.isPending}/>
-    {row && <>{placed && <p className="notice">{row.status === "PENDING_PAYMENT" ? "Your order is reserved. Complete payment to confirm it." : "Your order has been placed."}</p>}
+    {row && <>{placed && <p className="notice order-feedback" role="status">{row.status === "PENDING_PAYMENT" ? <ShoppingBag size={21} aria-hidden="true"/> : <Check size={21} aria-hidden="true"/>}{row.status === "PENDING_PAYMENT" ? "Your order is reserved. Complete payment to confirm it." : "Your order has been placed."}</p>}
       {!invoice && <nav className="inline-form" aria-label="Order links"><Link className="text-link" href="/orders">All orders</Link><Link className="text-link" href={tracking ? path : path + "/tracking"}>{tracking ? "Order details" : "Track order"}</Link>{row.invoice && <Link className="text-link" href={path + "/invoice"}>Invoice</Link>}</nav>}
       {invoice && (row.invoice ? <div className="card flow"><h2>{row.invoice.sellerSnapshot.invoicePrefix}{row.invoice.number}</h2><p>{row.invoice.sellerSnapshot.businessName} · {inIndia(row.invoice.issuedAt)}<br/>{row.invoice.sellerSnapshot.address}<br/>{row.invoice.sellerSnapshot.gstin}</p><p>Bill to {row.billingAddress.name}, {row.billingAddress.line1}, {row.billingAddress.city} {row.billingAddress.postalCode}</p><button className="button outline" onClick={() => window.print()}>Print invoice</button></div> : <p>There is no invoice for this order yet.</p>)}
       {!tracking && <div className="card flow"><p><strong>{rupees(row.total)}</strong> · {status(row.status)} · {methodTitle[row.method]} · {row.payment ? status(row.payment.status) : "pending"}</p>

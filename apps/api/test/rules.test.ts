@@ -3,11 +3,20 @@ import { strict as assert } from "node:assert";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { csvCell } from "../src/admin";
 import { businessSettings, inclusiveTax, methods, stockEligibility, transitions } from "../src/commerce";
 import type { Config } from "../src/config";
 import { signed } from "../src/payments";
-import { address, validate } from "../src/validation";
+import { address, https, validate } from "../src/validation";
+
+test("HTTPS validation safely falls through to the local asset path alternative", () => {
+  const image = https.or(z.string().startsWith("/"));
+  assert.equal(image.parse("/heritage-snacks.webp"), "/heritage-snacks.webp");
+  assert.equal(https.safeParse("bad URL").success, false);
+  assert.equal(https.safeParse("http://example.com/photo.webp").success, false);
+  assert.equal(https.safeParse("https://example.com/photo.webp").success, true);
+});
 
 test("tax is extracted from the discounted, tax-inclusive sale amount with Decimal arithmetic", () => {
   assert.equal(inclusiveTax(new Prisma.Decimal("99.99"), new Prisma.Decimal("18")).toFixed(2), "15.25");

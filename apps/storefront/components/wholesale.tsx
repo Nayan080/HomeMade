@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, inIndia, rupees } from "../lib/api";
+import { Skeleton } from "./skeleton";
 
 type Pack = { id: string; sku: string; label: string; product: string; price: string; minimum: number };
 type Quote = { id: string; status: string; expiresAt?: string; orderId?: string; notes: string; items: { id: string; quantity: number; price: string; variant: { label: string; product: { name: string } } }[] };
@@ -22,7 +23,7 @@ export function WholesaleDesk() {
     setBusy(true); setMessage("");
     try { await work(); setMessage(done); } catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
   }
-  if (profile.isPending) return <p role="status">Loading wholesale account…</p>;
+  if (profile.isPending) return <Skeleton label="Loading wholesale account"/>;
   if (profile.error) return profile.error instanceof ApiError && profile.error.status === 401 ? <div className="inline-form"><Link href="/login" className="button">Sign in to apply</Link><Link href="/register" className="button outline">Create an account</Link></div> : <p role="alert">{profile.error.message}</p>;
   return <div className="flow">
     {(!profile.data || profile.data.status === "REJECTED") && <form className="form card" onSubmit={event => {
@@ -32,7 +33,7 @@ export function WholesaleDesk() {
     {profile.data?.status === "PENDING" && <p className="notice">Your application for {profile.data.businessName} is awaiting review.</p>}
     {approved && <><h2>{profile.data?.businessName}</h2>{profile.data?.term && <p>Payment terms · {profile.data.term.name}</p>}
       <form className="inline-form" onSubmit={event => { event.preventDefault(); setSearch(String(new FormData(event.currentTarget).get("q") || "")); setPage(1); }}><label>Search packs <input name="q" type="search"/></label><button className="button outline">Search</button></form>
-      {prices.isPending && <p role="status">Loading packs…</p>}{prices.error && <p role="alert">{prices.error.message}</p>}
+      {prices.isPending && <Skeleton label="Loading wholesale packs"/>}{prices.error && <p role="alert">{prices.error.message}</p>}
       <div className="row-list">{prices.data?.map(pack => <form className="card row-card" key={pack.id} onSubmit={event => {
         event.preventDefault(); const quantity = Number(new FormData(event.currentTarget).get("quantity"));
         void submit(async () => { await api("wholesale/cart", "PUT", { variantId: pack.id, quantity }); await basket.refetch(); }, "Quotation basket updated.");
@@ -44,8 +45,8 @@ export function WholesaleDesk() {
         event.preventDefault(); const notes = new FormData(event.currentTarget).get("notes");
         void submit(async () => { await api("wholesale/quotes", "POST", { notes }); await basket.refetch(); await quotes.refetch(); }, "Quotation requested.");
       }}><h2>Quotation basket</h2>{selected.map(({ pack, quantity }) => <div className="row-card" key={pack.id}><span>{pack.product} · {pack.label} × {quantity}{!pack.active && " · Unavailable"}</span><button className="button outline" type="button" disabled={busy} onClick={() => void submit(async () => { await api("wholesale/cart", "PUT", { variantId: pack.id, quantity: 0 }); await basket.refetch(); }, "Pack removed.")}>Remove</button></div>)}<label>Message<textarea name="notes"/></label><button className="button" disabled={busy}>Request quotation</button></form>}
-      <h2>Your quotations</h2>{quotes.isPending && <p role="status">Loading quotations…</p>}{quotes.error && <p role="alert">{quotes.error.message}</p>}{quotes.data?.length === 0 && <p>No quotations yet.</p>}
+      <h2>Your quotations</h2>{quotes.isPending && <Skeleton label="Loading quotations"/>}{quotes.error && <p role="alert">{quotes.error.message}</p>}{quotes.data?.length === 0 && <p>No quotations yet.</p>}
       <div className="row-list">{quotes.data?.map(row => <div className="card flow" key={row.id}><p><strong>{row.status.toLowerCase()}</strong>{row.expiresAt && " · Expires " + inIndia(row.expiresAt)}</p>{row.items.map(item => <p key={item.id}>{item.variant.product.name} · {item.variant.label} × {item.quantity} · {rupees(item.price)} each</p>)}{row.notes && <p>{row.notes}</p>}{row.orderId ? <Link className="text-link" href={"/orders/" + row.orderId}>View order</Link> : row.status === "OFFERED" && row.expiresAt && new Date(row.expiresAt).getTime() > Date.now() && <Link className="button" href={"/checkout?quote=" + row.id}>Accept and checkout</Link>}</div>)}</div>
-    </>}<p role="status">{message}</p>
+    </>}<p className="form-feedback" role="status">{message}</p>
   </div>;
 }

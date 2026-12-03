@@ -18,7 +18,7 @@ export const decimal = z.string().regex(/^\d{1,10}(\.\d{1,4})?$/).refine(value =
 export const units = z.number().int().min(1).max(100_000);
 export const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
 export const date = z.string().datetime().transform(value => new Date(value));
-export const https = z.string().url().max(2048).refine(value => new URL(value).protocol === "https:");
+export const https = z.string().url().max(2048).refine(value => URL.canParse(value) && new URL(value).protocol === "https:");
 export const pagination = z.object({ q: z.string().trim().max(100).optional(), page: z.coerce.number().int().min(1).max(10000).default(1) });
 
 export const address = z.object({

@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Boxes, ClipboardList, LayoutDashboard, Settings, ShoppingBag, Store, UsersRound } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Boxes, ChevronDown, ClipboardList, LayoutDashboard, Settings, ShoppingBag, Store, UsersRound } from "lucide-react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ApiError, api, currency, display, downloadReport, entries, object, type Row } from "../lib/api";
 import { resources, settingsFields, type Resource } from "./definitions";
 import { Editor, Table, rowLabel } from "./editor";
 import { RecordActions } from "./workflows";
+import { AdminSkeleton, AdminToast, MetricValue } from "./ui-motion";
 
 const groups = [
   { title: "Overview", icon: LayoutDashboard, keys: [""] },
@@ -49,22 +51,22 @@ function Console({ section }: { section: string }) {
     } catch (error) { setMessage((error as Error).message); }
     finally { setBusy(false); }
   }
-  if (actor.isPending) return <main className="login"><p role="status">Loading owner console…</p></main>;
+  if (actor.isPending) return <main className="login"><AdminSkeleton label="Loading owner console"/></main>;
   if (!actor.data?.permissions.includes("admin.access")) return <main className="login"><div className="login-panel panel"><Brand/><h1>Owner sign-in</h1>
-    <form onSubmit={login} className="login-form"><label>Administrator email<input name="email" type="email" autoComplete="email" required/></label><label>Password<input name="password" type="password" autoComplete="current-password" required/></label><button disabled={busy}>Sign in</button><p role="alert">{message || (actor.error && !(actor.error instanceof ApiError && actor.error.status === 401) ? actor.error.message : "")}</p></form></div></main>;
+    <form method="post" onSubmit={login} className="login-form" aria-busy={busy}><label>Administrator email<input name="email" type="email" autoComplete="email" required/></label><label>Password<input name="password" type="password" autoComplete="current-password" required/></label><button disabled={busy}>Sign in</button><p role="alert">{message || (actor.error && !(actor.error instanceof ApiError && actor.error.status === 401) ? actor.error.message : "")}</p></form></div></main>;
   async function logout() {
     try { await api("auth/logout","POST"); await actor.refetch(); }
     catch (error) { setMessage((error as Error).message); }
   }
   return <div className="workspace"><a className="skip" href="#console-main">Skip to content</a>
     <aside className="sidebar"><Brand/><nav aria-label="Owner tools">{groups.map(group => <details key={group.title} open={group.keys.includes(section) || group.title === "Overview" || undefined}>
-      <summary><group.icon size={16}/>{group.title}</summary>{group.keys.map(key => <Link key={key} aria-current={key === section ? "page" : undefined} href={"/" + key}>{titles[key] || resources[key]?.title || lists[key]?.title}</Link>)}</details>)}</nav></aside>
+      <summary><group.icon size={16} aria-hidden="true"/>{group.title}<ChevronDown size={14} className="section-chevron" aria-hidden="true"/></summary><div className="sidebar-links">{group.keys.map(key => <Link key={key} aria-current={key === section ? "page" : undefined} href={"/" + key}>{titles[key] || resources[key]?.title || lists[key]?.title}</Link>)}</div></details>)}</nav></aside>
     <div className="main-wrap"><header className="topbar"><div>{actor.data.name}<span>{actor.data.email}</span></div><button className="secondary compact" onClick={() => void logout()}>Sign out</button></header>
-    <main id="console-main" className="main">{message && <p role="alert">{message}</p>}<Panel key={section} section={section}/></main></div></div>;
+    <main id="console-main" className="main">{message && <AdminToast key={message} message={message} error/>}<div className="panel-route" key={section}><Panel section={section}/></div></main></div></div>;
 }
 function Brand() { return <Link href="/" className="brand"><span>✦</span><div>Nani’s Nuskha<small>OWNER CONSOLE</small></div></Link>; }
 export function Pending({ error, pending }: { error: Error | null; pending: boolean }) {
-  return pending ? <p className="panel">Loading…</p> : error ? <p className="panel error" role="alert">{error.message}</p> : null;
+  return pending ? <AdminSkeleton label="Loading records"/> : error ? <p className="panel error" role="alert">{error.message}</p> : null;
 }
 function Heading({ title, children }: { title: string; children?: React.ReactNode }) { return <div className="heading"><h1>{title}</h1>{children}</div>; }
 function Panel({ section }: { section: string }) {
@@ -83,7 +85,7 @@ function Overview() {
   const trend = entries(info?.revenue);
   const max = Math.max(1,...trend.map(row => Number(row.amount)));
   return <><Heading title="Overview"><Link className="button" href="/orders">Manage orders</Link></Heading><Pending error={result.error} pending={result.isPending}/>
-    {info && <><div className="metrics">{[...moneyFields.map(([key,title]) => [title,currency(info[key])]),...countFields.map(([key,title]) => [title,display(info[key])])].map(([title,value]) => <div className="panel metric" key={title}><span>{title}</span><strong>{value}</strong></div>)}</div>
+    {info && <><div className="metrics">{[...moneyFields, ...countFields].map(([key,title]) => <div className="panel metric" key={key}><span>{title}</span><MetricValue value={info[key]} money={moneyFields.some(([field]) => field === key)}/></div>)}</div>
       <div className="overview-grid"><div className="panel"><h2>Revenue · last 14 days</h2><div className="chart" role="img" aria-label={trend.map(row => row.day + " " + currency(row.amount)).join(", ")}>{trend.map(row => <div className="bar-column" key={String(row.day)} title={row.day + " · " + currency(row.amount)}><div className="bar" style={{height: Number(row.amount) / max * 100 + 2}}/><small>{String(row.day).slice(-2)}</small></div>)}</div></div>
       <div className="panel"><h2>Order status</h2><dl className="totals">{statuses.map(status => <div key={status}><dt>{status.toLowerCase().replaceAll("_"," ")}</dt><dd>{display(object(entries(info.statuses).find(row => row.status === status)?._count)._all || 0)}</dd></div>)}</dl></div></div>
       <h2>Recent orders</h2><Table rows={entries(info.recentOrders)} columns={["number","status","total","createdAt"]}/>
@@ -99,25 +101,43 @@ function ResourcePanel({ name, config, editable }: { name: string; config: Resou
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [opened, setOpened] = useState<Row | null>();
+  const [recordOpen, setRecordOpen] = useState(false);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
   const query = new URLSearchParams({ page:String(page), ...(search && {q:search}), ...(status && {status}) });
   const result = useQuery({ queryKey: [endpoint,query.toString()], queryFn: () => api<Row[]>(endpoint + "?" + query) });
-  const refresh = () => { void result.refetch(); setOpened(undefined); setMessage("Record saved."); };
+  function openRecord(record: Row | null) {
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setMessage(""); setMessageError(false); setOpened(record); setRecordOpen(true);
+  }
+  const refresh = () => { void result.refetch(); setRecordOpen(false); setMessageError(false); setMessage("Record saved."); };
   async function archive() {
     if (!opened || !window.confirm("Archive this product and remove it from the shop?")) return;
     try { await api(endpoint + "/" + opened.id, "DELETE"); refresh(); setMessage("Product archived."); }
-    catch (error) { setMessage((error as Error).message); }
+    catch (error) { setMessageError(true); setMessage((error as Error).message); }
   }
-  return <><Heading title={config.title}>{config.fields.length > 0 && <button onClick={() => setOpened(null)}>Create record</button>}</Heading>
+  return <><Heading title={config.title}>{config.fields.length > 0 && <button onClick={() => openRecord(null)}>Create record</button>}</Heading>
     {["products","inventory","orders","customers"].includes(name) && <form className="filters" onSubmit={event => {
       event.preventDefault(); const data = new FormData(event.currentTarget); setSearch(String(data.get("q") || "")); setStatus(String(data.get("status") || "")); setPage(1);
     }}><label>Search<input name="q" type="search" maxLength={100}/></label>{name === "orders" && <label>Status<select name="status"><option value="">All statuses</option>{statuses.map(s => <option key={s}>{s}</option>)}</select></label>}<button className="secondary">Search</button></form>}
-    <p role="status">{message}</p>
-    {opened !== undefined && <>
-      {opened === null || (editable && !config.createOnly) ? <Editor key={String(opened?.id || "new")} title={opened ? "Edit " + rowLabel(opened) : "New record"} fields={config.fields} record={opened || {}} action={data => api(opened ? endpoint + "/" + opened.id : endpoint, opened ? "PUT" : "POST",data)} done={refresh}/> : <RecordActions key={String(opened.id)} name={name} row={opened} refresh={refresh}/>}
-      <div className="actions">{opened && name === "products" && <button className="danger" onClick={() => void archive()}>Archive product</button>}<button className="secondary" onClick={() => setOpened(undefined)}>Close record</button></div>
-    </>}
-    <Pending error={result.error} pending={result.isPending}/>{result.data && <Table rows={result.data} columns={config.columns} select={["newsletter","audit"].includes(name) ? undefined : setOpened}/>}
+    {message && <AdminToast key={message} message={message} error={messageError}/>}
+    <Dialog.Root open={recordOpen} onOpenChange={setRecordOpen}><Dialog.Portal>
+      <Dialog.Overlay className="admin-overlay"/>
+      <Dialog.Content className="admin-dialog" aria-describedby={undefined} onCloseAutoFocus={event => {
+        if (!returnFocus.current?.isConnected) return;
+        event.preventDefault();
+        returnFocus.current.focus();
+      }}>
+        <div className="admin-dialog-head"><Dialog.Title>{opened ? rowLabel(opened) : config.title}</Dialog.Title><Dialog.Close asChild><button className="secondary compact">Close record</button></Dialog.Close></div>
+        {opened !== undefined && (opened === null || (editable && !config.createOnly)
+          ? <Editor key={String(opened?.id || "new")} title={opened ? "Edit " + rowLabel(opened) : "New record"} fields={config.fields} record={opened || {}} action={data => api(opened ? endpoint + "/" + opened.id : endpoint, opened ? "PUT" : "POST",data)} done={refresh}/>
+          : <RecordActions key={String(opened.id)} name={name} row={opened} refresh={refresh}/>)}
+        {opened && name === "products" && <button className="danger" onClick={() => void archive()}>Archive product</button>}
+        {messageError && message && <p role="alert">{message}</p>}
+      </Dialog.Content>
+    </Dialog.Portal></Dialog.Root>
+    <Pending error={result.error} pending={result.isPending}/>{result.data && <Table rows={result.data} columns={config.columns} select={["newsletter","audit"].includes(name) ? undefined : openRecord}/>}
     <div className="actions">{page > 1 && <button className="secondary" onClick={() => setPage(page - 1)}>Previous page</button>}{result.data?.length === 30 && <button className="secondary" onClick={() => setPage(page + 1)}>Next page</button>}</div>
   </>;
 }
