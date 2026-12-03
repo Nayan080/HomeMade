@@ -1,0 +1,83 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+const admin = process.env.E2E_ADMIN || process.env.ADMIN_URL || "http://localhost:3001";
+const storefront = process.env.E2E_STOREFRONT || process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const api = process.env.E2E_API || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+const password = "Development-test-123!";
+const headers = { "X-Nani-Web": "1", Origin: storefront };
+
+test("storefront registration, search, cart, coupon, COD and invoice", async ({ page }) => {
+  const email = "retail-" + randomUUID() + "@example.test";
+  await page.goto("/register");
+  await page.getByLabel("Name", { exact: true }).fill("Retail Tester");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
+  await page.getByRole("link", { name: "Addresses", exact: true }).click();
+  await page.getByLabel("Recipient name").fill("Retail Tester");
+  await page.getByLabel("Phone", { exact: true }).fill("9999911111");
+  await page.getByLabel("Street address").fill("12 Test Road");
+  await page.getByLabel("City", { exact: true }).fill("Pune");
+  await page.getByLabel("State", { exact: true }).fill("Maharashtra");
+  await page.getByLabel("PIN code").fill("411001");
+  await page.getByRole("button", { name: "Save address" }).click();
+  await expect(page.getByText("Address saved.")).toBeVisible();
+  await page.goto("/shop");
+  await page.getByRole("searchbox", { name: "Search snacks" }).fill("papad");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Demo Aloo Papad" })).toBeVisible();
+  await page.getByRole("link", { name: /demo aloo papad/i }).click();
+  await page.getByRole("button", { name: "Add to bag" }).click();
+  await expect(page.getByText("Added to your bag.")).toBeVisible();
+  await page.getByRole("link", { name: "View bag" }).click();
+  await page.getByRole("spinbutton", { name: "Qty" }).fill("2");
+  await page.getByRole("button", { name: "Update", exact: true }).click();
+  await expect(page.getByText("Bag updated.")).toBeVisible();
+  await page.getByRole("link", { name: "Continue to checkout" }).click();
+  await page.getByRole("combobox", { name: "Payment method", exact: true }).selectOption("COD");
+  await page.getByLabel("Coupon code").fill("DEMO10");
+  await page.getByRole("button", { name: "Review total" }).click();
+  await expect(page.getByText(/^₹29\.8(?:0)?$/)).toBeVisible();
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page.getByText("Your order has been placed.")).toBeVisible();
+  await page.getByRole("link", { name: "Invoice", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /^INV-/ })).toBeVisible();
+});
+
+test("owner sign-in and database-backed product creation", async ({ page }) => {
+  const email = process.env.OWNER_EMAIL;
+  const ownerPassword = process.env.OWNER_PASSWORD;
+  test.skip(!email || !ownerPassword, "Owner test account must be seeded.");
+  await page.goto(admin);
+  await page.getByLabel("Administrator email").fill(email!);
+  await page.getByLabel("Password").fill(ownerPassword!);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await page.getByText("Commerce", { exact: true }).click();
+  await page.getByRole("link", { name: "Products", exact: true }).click();
+  await page.getByRole("button", { name: "Create record" }).click();
+  const name = "QA snack " + randomUUID().slice(0, 8);
+  await page.getByLabel("Product name").fill(name);
+  await page.getByLabel("URL slug").fill(name.toLowerCase().replaceAll(" ", "-"));
+  await page.getByRole("combobox", { name: "Collection", exact: true }).selectOption({ label: "Aloo Papad" });
+  await page.getByLabel("Description", { exact: true }).fill("Created through the owner console.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
+});
+
+test("anonymous admin endpoint and unapproved wholesale prices are forbidden", async ({ playwright }) => {
+  const request = await playwright.request.newContext({ baseURL: api + "/", extraHTTPHeaders: headers });
+  expect((await request.get("admin/overview")).status()).toBe(401);
+  const email = "access-" + randomUUID() + "@example.test";
+  expect((await request.post("auth/register", { data: { name: "Trade Tester", email, password } })).ok()).toBeTruthy();
+  expect((await request.post("auth/login", { data: { email, password } })).ok()).toBeTruthy();
+  expect((await request.get("admin/overview")).status()).toBe(403);
+  expect((await request.get("wholesale/prices")).status()).toBe(403);
+  await request.dispose();
+});
