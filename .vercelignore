@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.local-*/
+.vercel/
+**/.next-build/
+**/dist/
+**/.turbo/
+**/*.tsbuildinfo
+playwright-report/
+test-results/

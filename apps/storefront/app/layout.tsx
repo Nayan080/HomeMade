@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Header, Wordmark } from "../components/header";
-import { type HomeContent, publicData } from "../lib/api";
+import type { HomeContent } from "../lib/api";
+import { publicData } from "../lib/public-data";
 import { Instagram } from "lucide-react";
 import { BackToTop, MotionDefaults, Reveal } from "../components/motion-system";
 import "./globals.css";

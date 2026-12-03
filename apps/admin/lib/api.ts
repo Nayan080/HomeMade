@@ -2,7 +2,7 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 let refresh: Promise<boolean> | undefined;
-const request = (path: string, method = "GET", body?: unknown) => fetch("/api/shop/" + path, { method, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Nani-Web": "1" }, body: body === undefined ? undefined : JSON.stringify(body) });
+const request = (path: string, method = "GET", body?: unknown) => fetch("/admin/api/shop/" + path, { method, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Nani-Web": "1" }, body: body === undefined ? undefined : JSON.stringify(body) });
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   let response = await request(path, method, body);
   if (response.status === 401 && path !== "auth/login") {

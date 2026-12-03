@@ -5,7 +5,8 @@ import { Gallery, PackPicker } from "../../../components/pack-picker";
 import { ProductGrid } from "../../../components/catalog";
 import { Carousel } from "../../../components/carousel";
 import { Reveal } from "../../../components/motion-system";
-import { publicData, type List, type Product } from "../../../lib/api";
+import type { List, Product } from "../../../lib/api";
+import { publicData } from "../../../lib/public-data";
 
 type Props = { params: Promise<{ slug: string }> };
 const load = (slug: string) => publicData<Product>("catalog/products/" + encodeURIComponent(slug));

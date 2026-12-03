@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 const api = process.env.E2E_API || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-const admin = process.env.E2E_ADMIN || process.env.ADMIN_URL || "http://localhost:3001";
+const admin = new URL("/admin", process.env.E2E_ADMIN || process.env.ADMIN_URL || "http://localhost:3001").href;
 
 test("desktop quick view adds a real cart line and keyboard restores drawer focus", async ({ page, playwright }) => {
   const email = "motion-" + randomUUID() + "@example.test";

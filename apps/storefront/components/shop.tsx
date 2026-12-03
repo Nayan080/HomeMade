@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ProductGrid } from "./catalog";
-import { publicData, type Category, type List } from "../lib/api";
+import type { Category, List } from "../lib/api";
+import { publicData } from "../lib/public-data";
 
 type Filter = Record<string, string | string[] | undefined>;
 export async function Shop({ filters, category }: { filters: Filter; category?: string }) {

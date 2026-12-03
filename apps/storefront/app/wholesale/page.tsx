@@ -6,7 +6,8 @@ import { ContactForm } from "../../components/forms";
 import { EditorialMedia, Reveal } from "../../components/motion-system";
 import { Photo } from "../../components/photo";
 import { WholesaleDesk } from "../../components/wholesale";
-import { publicData, type Category } from "../../lib/api";
+import type { Category } from "../../lib/api";
+import { publicData } from "../../lib/public-data";
 
 export const metadata = { title: "Wholesale and bulk orders", alternates: { canonical: "/wholesale" } };
 const benefits = [

@@ -1,6 +1,6 @@
 # Nani’s Nuskha
 
-Traditional Indian snack storefront and owner console, backed by a NestJS API and PostgreSQL. The storefront, admin, API, and worker can be deployed independently.
+Traditional Indian snack storefront and owner console, backed by a NestJS API and PostgreSQL. The storefront, owner console, and API deploy together as a Vercel Services project. The background worker runs separately.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ pnpm dev
 
 After copying the example, set `POSTGRES_PASSWORD` and put the same password in `DATABASE_URL` before starting Compose. Also set two independent JWT secrets of at least 32 characters and the owner’s email and password. Set `SEED_DEMO=true` on a fresh development database to seed sample packs, stock, the `DEMO10` coupon and COD. Set `ENABLE_PAYMENT_SIMULATOR=true` for local online payment tests. Demo products and imagery illustrate the site. Supply approved product photos, ingredient and allergen information, verified product facts, and business policies before accepting live orders.
 
-Open the storefront at [localhost:3000](http://localhost:3000), the owner console at [localhost:3001](http://localhost:3001), and development Swagger at [localhost:4000/api/docs](http://localhost:4000/api/docs). Sign in to the owner console with the account created by the seed. Run the worker in a separate terminal after building.
+Open the storefront at [localhost:3000](http://localhost:3000), the owner console at [localhost:3001/admin](http://localhost:3001/admin), and development Swagger at [localhost:4000/api/docs](http://localhost:4000/api/docs). Sign in to the owner console with the account created by the seed. Run the worker in a separate terminal after building.
 
 ```powershell
 pnpm --filter @nani/api build

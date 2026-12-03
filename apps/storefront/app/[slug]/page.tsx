@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { ContactForm } from "../../components/forms";
 import { Reveal } from "../../components/motion-system";
 import { Photo } from "../../components/photo";
-import { publicData, type HomeContent } from "../../lib/api";
+import type { HomeContent } from "../../lib/api";
+import { publicData } from "../../lib/public-data";
 
 type Props = { params: Promise<{ slug: string }> };
 type ContentPage = { title: string; body: string; seoTitle?: string; seoDescription?: string };

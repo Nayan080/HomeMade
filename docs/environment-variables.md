@@ -1,6 +1,6 @@
 # Environment variables
 
-Use `.env.example` as the local reference. Set deployment secrets through the respective host. The frontend needs only the site URL and its backend routing URL.
+Use `.env.example` for standalone development. Set deployment secrets through the respective host. See the [deployment guide](deployment-guide.md) for shared Vercel project settings.
 
 | Variable | Use |
 | --- | --- |
@@ -18,8 +18,9 @@ Use `.env.example` as the local reference. Set deployment secrets through the re
 | SHIPROCKET_EMAIL / SHIPROCKET_PASSWORD / SHIPROCKET_WEBHOOK_SECRET / SHIPROCKET_PICKUP_LOCATION | Shiprocket API user, webhook token and warehouse pickup label |
 | CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET | Signed product-image upload |
 | ZOHO_MAIL_API_KEY / ZOHO_MAIL_FROM / ZOHO_MAIL_URL | ZeptoMail send token, verified sender and regional endpoint |
-| NEXT_PUBLIC_SITE_URL / ADMIN_URL | Browser origins and storefront links |
-| API_INTERNAL_URL / NEXT_PUBLIC_API_URL | Full API base including /api/v1. The internal URL drives same-origin routing. The public URL can supply server-side catalog fetches if the internal variable is absent. |
+| NEXT_PUBLIC_SITE_URL / ADMIN_URL | Allowed browser origins. Set both to the shared HTTPS origin on Vercel. `NEXT_PUBLIC_SITE_URL` also supplies canonical links. |
+| API_SERVICE_URL | Vercel injects this internal URL into the storefront and admin at runtime. Leave it unset in project settings and `.env`. |
+| API_INTERNAL_URL / NEXT_PUBLIC_API_URL | Standalone API fallback, including `/api/v1`. The frontend server uses the first value present when it runs outside Vercel Services. |
 | SENTRY_DSN | Optional error reporting |
 | TEST_DATABASE / E2E_STOREFRONT / E2E_ADMIN / E2E_API / E2E_BROWSER | Test database opt-in and Playwright app URLs or optional executable path |
 

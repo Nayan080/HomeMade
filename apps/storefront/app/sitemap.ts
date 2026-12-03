@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { publicData, type Category, type List } from "../lib/api";
+import type { Category, List } from "../lib/api";
+import { publicData } from "../lib/public-data";
 export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";

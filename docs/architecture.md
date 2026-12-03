@@ -1,6 +1,6 @@
 # Architecture
 
-The pnpm workspace has Next.js App Router applications in `apps/storefront` and `apps/admin`. Each uses a same-origin rewrite from `/api/shop/*` to the NestJS service. Public catalog and CMS pages fetch directly from the service when rendered. TanStack Query manages authenticated browser reads and refreshes. Tailwind and local CSS provide the design systems, Radix handles the storefront drawers, quick view, and owner record dialogs. React Hook Form powers the public forms.
+The pnpm workspace has Next.js App Router applications in `apps/storefront` and `apps/admin`. Vercel routes `/admin` and its descendants to the owner console, `/api/v1/*` to NestJS, and the remaining paths to the storefront. Browser requests use same-origin Next.js handlers at `/api/shop/*` or `/admin/api/shop/*`. Both handlers and the server-rendered catalog and CMS read the internal API binding at request time. TanStack Query manages authenticated browser reads and refreshes. Tailwind and local CSS provide the design systems, Radix handles the storefront drawers, quick view, and owner record dialogs. React Hook Form powers the public forms.
 
 The API separates identity, commerce, payments, fulfillment, wholesale, manufacturing, owner access and administration by domain. Controllers validate input through Zod and delegate transactional operations to services. Swagger exposes the HTTP routes in development.
 

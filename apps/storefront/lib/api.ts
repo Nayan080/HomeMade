@@ -15,16 +15,6 @@ export type List = { items: Product[]; total: number; page: number; pageSize: nu
 export const rupees = (amount: string | number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(Number(amount));
 export const inIndia = (date: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(date));
 
-export async function publicData<T>(path: string): Promise<T | null> {
-  try {
-    const base = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-    const response = await fetch(base + "/" + path, { cache: "no-store", signal: AbortSignal.timeout(3500) });
-    return response.ok ? await response.json() as T : null;
-  } catch {
-    return null;
-  }
-}
-
 let refresh: Promise<boolean> | undefined;
 async function request(path: string, method: string, body?: unknown) {
   return fetch("/api/shop/" + path, { method, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Nani-Web": "1" }, body: body === undefined ? undefined : JSON.stringify(body) });

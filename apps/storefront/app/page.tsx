@@ -5,7 +5,8 @@ import { Newsletter } from "../components/forms";
 import { Hero } from "../components/hero";
 import { EditorialMedia, Reveal } from "../components/motion-system";
 import { Photo } from "../components/photo";
-import { type Category, type HomeContent, type List, publicData } from "../lib/api";
+import type { Category, HomeContent, List } from "../lib/api";
+import { publicData } from "../lib/public-data";
 
 const values = [
   { title: "Inspired by family recipes", Icon: HandHeart },
