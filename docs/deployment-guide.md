@@ -4,7 +4,7 @@
 
 Import the GitHub repository as one Vercel project with the repository root as the Root Directory. The root `vercel.json` declares all three HTTP services. Keep the shared pnpm workspace available to their builds. See [Vercel Services](https://vercel.com/docs/services).
 
-The NestJS deployment installs the API dependencies with pnpm's hoisted linker so Vercel can package regular dependency directories. Vercel bundles `apps/api/src/main.ts` after Prisma generation and type checking. The service's `outputDirectory` is `.` to keep Vercel from treating the standalone `dist` directory as the function root.
+The NestJS build command reinstalls the API dependencies with pnpm's hoisted linker so Vercel can package regular dependency directories. It then generates Prisma and runs the type checker before Vercel bundles `apps/api/src/main.ts`. The service's `outputDirectory` is `.` to keep Vercel from treating the standalone `dist` directory as the function root.
 
 | Service | Public paths |
 | --- | --- |
