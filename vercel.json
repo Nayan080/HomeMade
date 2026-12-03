@@ -32,7 +32,8 @@
       "framework": "nestjs",
       "entrypoint": "src/main.ts",
       "devCommand": "pnpm dev",
-      "buildCommand": "pnpm db:generate && pnpm build"
+      "buildCommand": "pnpm db:generate && pnpm typecheck",
+      "outputDirectory": "."
     }
   },
   "rewrites": [
