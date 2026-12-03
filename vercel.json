@@ -32,7 +32,7 @@
       "framework": "nestjs",
       "entrypoint": "src/main.ts",
       "devCommand": "pnpm dev",
-      "buildCommand": "node scripts/prepare-vercel.mjs && pnpm --config.node-linker=hoisted install --frozen-lockfile --filter @nani/api... && pnpm --config.node-linker=hoisted exec prisma generate && pnpm --config.node-linker=hoisted typecheck",
+      "buildCommand": "node scripts/prepare-vercel.mjs && node node_modules/prisma/build/index.js generate && node node_modules/typescript/bin/tsc --noEmit",
       "outputDirectory": "."
     }
   },
